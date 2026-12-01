@@ -702,7 +702,10 @@ async function loadFiles() {
 // Evrensel Dosya İndirme Fonksiyonu
 async function downloadFile(url, fileName) {
   try {
-    const response = await fetch(url);
+    // Dosyayı indirmeye zorlamak için sonuna ?download ekliyoruz
+    const downloadUrl = url.includes('?') ? url + '&download' : url + '?download';
+    const response = await fetch(downloadUrl);
+    
     if (!response.ok) throw new Error('Dosya sunucudan alınamadı.');
     
     const blob = await response.blob();
@@ -710,14 +713,20 @@ async function downloadFile(url, fileName) {
     
     const a = document.createElement('a');
     a.href = blobUrl;
-    a.download = fileName; // Uzantılı tam isim (Örn: rapor.html)
+    a.download = fileName; 
     document.body.appendChild(a);
     a.click();
     a.remove();
     
     window.URL.revokeObjectURL(blobUrl);
   } catch (err) {
-    showCustomAlert('İndirme Hatası', 'Dosya indirilirken bir sorun oluştu: ' + err.message);
+    console.error("İndirme hatası:", err);
+    // Fetch CORS hatası verirse, klasik yöntemle yeni sekmede açmaya zorla (yedek plan)
+    const a = document.createElement('a');
+    a.href = url + '?download';
+    a.download = fileName;
+    a.target = '_blank';
+    a.click();
   }
 }
 function renderFiles() {
@@ -765,7 +774,7 @@ function renderFiles() {
         <p class="pub-meta">Yüklenme: ${dateStr}</p>
         <div class="actions">
           <!-- BURAYI GÜNCELLEDİK: download="${safe(downloadName)}" kullanıyoruz -->
-          <button type="button" class="button" onclick="downloadFile('${safe(fileUrl)}', '${safe(downloadName)}')">Dosyayı İndir</button>
+          <button type="button" class="button" data-action="download-file" data-url="${safe(fileUrl)}" data-filename="${safe(downloadName)}">Dosyayı İndir</button>
           ${isOwner ? `
             <button class="secondary" data-action="share-file" data-id="${f.id}">Paylaş</button>
             <button class="danger delete-file" data-id="${f.id}" data-path="${safe(f.file_path)}">Sil</button>` : ''}
@@ -836,7 +845,14 @@ if ($('filesList')) {
       }, 'Evet, Kaldır');
       return;
     }
-
+    // İNDİRME BUTONU YAKALAYICI
+    const downloadBtn = e.target.closest('button[data-action="download-file"]');
+    if (downloadBtn) {
+      const url = downloadBtn.dataset.url;
+      const filename = downloadBtn.dataset.filename;
+      await downloadFile(url, filename);
+      return;
+    }
     const shareBtn = e.target.closest('button[data-action="share-file"]');
     if (shareBtn) {
       openShareModal(shareBtn.dataset.id, 'file');
