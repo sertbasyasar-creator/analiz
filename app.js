@@ -705,10 +705,10 @@ function renderFiles() {
   if (!listEl) return;
 
   const q = $('fileSearch')?.value.toLocaleLowerCase('tr') || '';
-  const filtered = files.filter(f => f.title.toLocaleLowerCase('tr').includes(q));
+  const filtered = files.filter(f => (f.title || '').toLocaleLowerCase('tr').includes(q));
 
   if (!filtered.length) {
-    listEl.innerHTML = '<p>Eşleşen dosya bulunmuyor.</p>';
+    listEl.innerHTML = '<p>Henüz yüklenmiş bir dosya yok veya eşleşen dosya bulunamadı.</p>';
     return;
   }
 
@@ -719,16 +719,33 @@ function renderFiles() {
       shares: fileShares.filter(s => s.file_id === f.id)
     });
     
-    // Supabase Storage'dan public URL alma (bucket adı: dosyalar)
-    const { data: publicUrlData } = db.storage.from('dosyalar').getPublicUrl(f.file_path);
-    const fileUrl = publicUrlData.publicUrl;
+    let fileUrl = '#';
+    if (f.file_path) {
+      const { data } = db.storage.from('dosyalar').getPublicUrl(f.file_path);
+      if (data) fileUrl = data.publicUrl;
+    }
+
+    // DOSYA UZANTISINI BULMA KODU
+    let ext = '';
+    if (f.file_path && f.file_path.includes('.')) {
+      ext = '.' + f.file_path.split('.').pop(); // .html, .pdf vb. alır
+    }
+    
+    // İndirilecek dosya adı: Başlık + Uzantı (Örn: Rapor.html)
+    const downloadName = f.title + ext;
+
+    let dateStr = 'Bilinmiyor';
+    if (f.created_at) {
+       try { dateStr = new Date(f.created_at).toLocaleDateString('tr-TR'); } catch(e) {}
+    }
 
     return `
       <article class="publication">
         <h3>${safe(f.title)}</h3>
-        <p class="pub-meta">Yüklenme: ${new Date(f.created_at).toLocaleDateString('tr-TR')}</p>
+        <p class="pub-meta">Yüklenme: ${dateStr}</p>
         <div class="actions">
-          <a class="button" href="${safe(fileUrl)}?download" download="${safe(f.title)}">Dosyayı İndir</a>
+          <!-- BURAYI GÜNCELLEDİK: download="${safe(downloadName)}" kullanıyoruz -->
+          <a class="button" href="${safe(fileUrl)}?download" download="${safe(downloadName)}">Dosyayı İndir</a>
           ${isOwner ? `
             <button class="secondary" data-action="share-file" data-id="${f.id}">Paylaş</button>
             <button class="danger delete-file" data-id="${f.id}" data-path="${safe(f.file_path)}">Sil</button>` : ''}
