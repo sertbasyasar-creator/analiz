@@ -699,7 +699,27 @@ async function loadFiles() {
   files = allFiles.filter(f => f.user_id === user.id || sharedFileIds.has(f.id));
   renderFiles();
 }
-
+// Evrensel Dosya İndirme Fonksiyonu
+async function downloadFile(url, fileName) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Dosya sunucudan alınamadı.');
+    
+    const blob = await response.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fileName; // Uzantılı tam isim (Örn: rapor.html)
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    
+    window.URL.revokeObjectURL(blobUrl);
+  } catch (err) {
+    showCustomAlert('İndirme Hatası', 'Dosya indirilirken bir sorun oluştu: ' + err.message);
+  }
+}
 function renderFiles() {
   const listEl = $('filesList');
   if (!listEl) return;
@@ -745,7 +765,7 @@ function renderFiles() {
         <p class="pub-meta">Yüklenme: ${dateStr}</p>
         <div class="actions">
           <!-- BURAYI GÜNCELLEDİK: download="${safe(downloadName)}" kullanıyoruz -->
-          <a class="button" href="${safe(fileUrl)}?download" download="${safe(downloadName)}">Dosyayı İndir</a>
+          <button type="button" class="button" onclick="downloadFile('${safe(fileUrl)}', '${safe(downloadName)}')">Dosyayı İndir</button>
           ${isOwner ? `
             <button class="secondary" data-action="share-file" data-id="${f.id}">Paylaş</button>
             <button class="danger delete-file" data-id="${f.id}" data-path="${safe(f.file_path)}">Sil</button>` : ''}
@@ -768,7 +788,7 @@ if ($('fileForm')) {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const filePath = `${user.id}/${Date.now()}_${safeName}`;
 
-    const { error: uploadError } = await db.storage.from('dosyalar').upload(filePath, file);
+    const { error: uploadError } = await db.storage.from('dosyalar').upload(filePath, file, { contentType: file.type });
     if (uploadError) { msg('fileMsg', 'Yükleme hatası: ' + uploadError.message); return; }
 
     const { error: dbError } = await db.from('files').insert([{ title, file_path: filePath, user_id: user.id }]);
