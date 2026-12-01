@@ -728,7 +728,7 @@ function renderFiles() {
         <h3>${safe(f.title)}</h3>
         <p class="pub-meta">Yüklenme: ${new Date(f.created_at).toLocaleDateString('tr-TR')}</p>
         <div class="actions">
-          <a class="button" href="${safe(fileUrl)}" target="_blank" rel="noopener noreferrer">Dosyayı Aç / İndir</a>
+          <a class="button" href="${safe(fileUrl)}?download" download="${safe(f.title)}">Dosyayı İndir</a>
           ${isOwner ? `
             <button class="secondary" data-action="share-file" data-id="${f.id}">Paylaş</button>
             <button class="danger delete-file" data-id="${f.id}" data-path="${safe(f.file_path)}">Sil</button>` : ''}
