@@ -53,7 +53,6 @@ async function sessionChanged(session) {
   await load();
   if (!appWasVisible) tab('publications');
 }
-}
 
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
