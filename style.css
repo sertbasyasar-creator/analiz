@@ -67,25 +67,41 @@ body {
 
 ::selection { background: var(--accent-ring); color: var(--text-strong); }
 
-/* ---------- Üst çubuk ---------- */
+/* ---------- Üst çubuk (İnce ve Yapışkan) ---------- */
 .top {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.95);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--border-color);
-  padding: 16px max(24px, calc((100vw - 1150px) / 2 + 20px));
+  padding: 8px max(24px, calc((100vw - 1250px) / 2 + 20px)); /* İnceltildi */
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
+  flex-wrap: wrap; /* Ekran daralırsa alt satıra geçer */
 }
+
+/* Marka Alanı Küçültüldü */
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 0; }
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), #6d8dff);
+  box-shadow: 0 4px 10px -2px rgba(47, 91, 234, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.brand-mark svg { width: 18px; height: 18px; }
 
 .top strong {
   display: block;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-strong);
   letter-spacing: -0.02em;
@@ -94,8 +110,65 @@ body {
 .top small {
   display: block;
   color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 0;
+}
+
+/* ---------- Sekmeler (Üst Çubuk İçinde) ---------- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: #e9edf4;
+  padding: 3px;
+  border-radius: 8px;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+}
+
+#mainTabsNav {
+  margin: 0 auto; /* Üst çubukta ortalamak için */
+}
+
+.tabs button {
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  box-shadow: none;
+  font-weight: 500;
+  border-radius: 6px;
+  padding: 6px 12px;
   font-size: 13px;
-  margin-top: 1px;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.tabs button svg { width: 14px; height: 14px; flex-shrink: 0; }
+.tabs button * { pointer-events: none; }
+
+.tabs button:hover {
+  color: var(--text-strong);
+  background: rgba(255, 255, 255, 0.6);
+  transform: none;
+  box-shadow: none;
+}
+
+.tabs button.selected {
+  background: var(--card-bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+/* Çıkış Butonu İnceltildi */
+#logout {
+  padding: 6px 14px;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 
 /* ---------- Yerleşim ---------- */
@@ -245,7 +318,7 @@ button.secondary:hover, a.button.secondary:hover {
   box-shadow: var(--shadow-sm);
 }
 
-/* Silme / tehlikeli işlemler: <button class="danger"> */
+/* Silme / tehlikeli işlemler */
 button.danger, a.button.danger {
   background: #fff;
   color: var(--danger);
@@ -258,43 +331,6 @@ button.danger:hover, a.button.danger:hover {
   border-color: #fca5a5;
   color: var(--danger);
   box-shadow: none;
-}
-
-/* ---------- Sekmeler ---------- */
-.tabs {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-  background: #e9edf4;
-  padding: 5px;
-  border-radius: 12px;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.tabs button {
-  background: transparent;
-  color: var(--text-muted);
-  border: 0;
-  box-shadow: none;
-  font-weight: 500;
-  border-radius: 8px;
-  padding: 9px 18px;
-}
-
-.tabs button:hover {
-  color: var(--text-strong);
-  background: rgba(255, 255, 255, 0.6);
-  transform: none;
-  box-shadow: none;
-}
-
-.tabs button.selected {
-  background: var(--card-bg);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
 }
 
 /* ---------- Yerleşim yardımcıları ---------- */
@@ -410,7 +446,7 @@ button.danger:hover, a.button.danger:hover {
   border-radius: 7px;
 }
 
-/* DOI / Dergi sayfası gibi düz bağlantılar: ince çerçeveli çipler */
+/* DOI / Dergi sayfası gibi düz bağlantılar */
 .publication .actions a:not(.button) {
   display: inline-flex;
   align-items: center;
@@ -465,8 +501,6 @@ button.danger:hover, a.button.danger:hover {
 .chip-info { background: var(--info-bg); color: var(--info-text); }
 .chip-neutral { background: var(--neutral-bg); color: var(--neutral-text); }
 
-/* Rozet içi / yanındaki küçük işlem butonları
-   (.publication button kuralını ezmek için .publication ile başlar) */
 .publication .chip-action,
 .chip-action {
   min-height: 0;
@@ -574,28 +608,6 @@ hr { border: 0; border-top: 1px solid var(--border-color); margin: 24px 0; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; border: 2px solid var(--bg-color); }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-/* ---------- Marka (üst çubuk) ---------- */
-.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-
-.brand-mark {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), #6d8dff);
-  box-shadow: 0 6px 14px -4px rgba(47, 91, 234, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-
-.brand-mark svg { width: 22px; height: 22px; }
-
-/* ---------- Sekme ikonları ---------- */
-.tabs button { gap: 8px; }
-.tabs button svg { width: 16px; height: 16px; flex-shrink: 0; }
-.tabs button * { pointer-events: none; }
-
 /* ---------- Bölüm geçiş animasyonu ---------- */
 .tab:not(.hidden) { animation: fadeUp 0.28s ease both; }
 
@@ -678,7 +690,8 @@ button.block { width: 100%; padding: 12px 18px; }
 /* ---------- Boş durum ---------- */
 #presentationsList > p,
 #list > p,
-#cvChoices > p {
+#cvChoices > p,
+#filesList > p {
   text-align: center;
   color: var(--text-muted);
   padding: 36px 16px;
@@ -730,15 +743,39 @@ button.block { width: 100%; padding: 12px 18px; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes scaleUp { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-/* ---------- Mobil ---------- */
+/* ---------- Mobil ve Tablet Uyumluluğu ---------- */
+@media (max-width: 1024px) {
+  .top { 
+    justify-content: center; 
+    padding: 10px 16px; 
+    gap: 12px;
+  }
+  .brand { 
+    margin-bottom: 4px; 
+    width: 100%; 
+    justify-content: center; 
+  }
+  #mainTabsNav { 
+    max-width: 100%; 
+    overflow-x: auto; 
+    justify-content: flex-start; 
+    margin: 0;
+  }
+  /* Mobilde scroll barı gizle */
+  #mainTabsNav::-webkit-scrollbar { display: none; } 
+  
+  #logout {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+  }
+}
+
 @media (max-width: 768px) {
   main { margin: 20px auto 40px; padding: 0 14px; }
   .columns { grid-template-columns: 1fr; }
   .panel { padding: 20px; }
   .narrow { margin: 40px auto; padding: 24px; }
-  .top { padding: 12px 16px; }
-  .tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
-  .tabs button { flex-shrink: 0; }
   .stats { gap: 10px; }
   .stats > div { flex: 1; min-width: 140px; padding: 16px 18px; }
   .stats strong { font-size: 28px; }
