@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const $ = id => document.getElementById(id);
 const cfg = window.APP_CONFIG || {};
 const configured = cfg.supabaseUrl?.startsWith('https://') && cfg.supabaseAnonKey && !cfg.supabaseAnonKey.startsWith('SUPABASE_');
-let db, user, publications = [], presentations = [], certificates = [], profiles = [], pubShares = [], presShares = [], certShares = [], profile = {};
+let db, user, publications = [], presentations = [], certificates = [], profiles = [], pubShares = [], presShares = [], certShares = [], files = [], fileShares = [], profile = {};
 const show = id => $(id).classList.remove('hidden'), hide = id => $(id).classList.add('hidden');
 const msg = (id, s) => $(id).textContent = s;
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +24,10 @@ function tab(id) {
   if (id === 'certificatesTab') {
     certificates = [];
     loadCertificates();
+  }
+  if (id === 'filesTab') {
+    files = [];
+    loadFiles();
   }
 }
 
@@ -683,6 +687,151 @@ if ($('certSearch')) {
   $('certSearch').oninput = renderCertificates;
 }
 
+/* ---------- DOSYALAR YÖNETİMİ ---------- */
+async function loadFiles() {
+  const fileRes = await db.from('files').select('*').order('created_at', { ascending: false });
+  const shareRes = await db.from('file_shares').select('*');
+  fileShares = shareRes.data || [];
+
+  const sharedFileIds = new Set(fileShares.filter(s => s.shared_with_user_id === user.id).map(s => s.file_id));
+  const allFiles = fileRes.data || [];
+
+  files = allFiles.filter(f => f.user_id === user.id || sharedFileIds.has(f.id));
+  renderFiles();
+}
+
+function renderFiles() {
+  const listEl = $('filesList');
+  if (!listEl) return;
+
+  const q = $('fileSearch')?.value.toLocaleLowerCase('tr') || '';
+  const filtered = files.filter(f => f.title.toLocaleLowerCase('tr').includes(q));
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<p>Eşleşen dosya bulunmuyor.</p>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(f => {
+    const isOwner = f.user_id === user.id;
+    const shareRow = shareRowHtml({
+      isOwner, ownerId: f.user_id, itemId: f.id, label: 'Ortak Dosya',
+      shares: fileShares.filter(s => s.file_id === f.id)
+    });
+    
+    // Supabase Storage'dan public URL alma (bucket adı: dosyalar)
+    const { data: publicUrlData } = db.storage.from('dosyalar').getPublicUrl(f.file_path);
+    const fileUrl = publicUrlData.publicUrl;
+
+    return `
+      <article class="publication">
+        <h3>${safe(f.title)}</h3>
+        <p class="pub-meta">Yüklenme: ${new Date(f.created_at).toLocaleDateString('tr-TR')}</p>
+        <div class="actions">
+          <a class="button" href="${safe(fileUrl)}" target="_blank" rel="noopener noreferrer">Dosyayı Aç / İndir</a>
+          ${isOwner ? `
+            <button class="secondary" data-action="share-file" data-id="${f.id}">Paylaş</button>
+            <button class="danger delete-file" data-id="${f.id}" data-path="${safe(f.file_path)}">Sil</button>` : ''}
+        </div>
+        ${shareRow ? `<div class="share-row">${shareRow}</div>` : ''}
+      </article>`;
+  }).join('');
+}
+
+if ($('fileForm')) {
+  $('fileForm').onsubmit = async e => {
+    e.preventDefault();
+    msg('fileMsg', 'Dosya yükleniyor...');
+    $('fileMsg').className = 'message';
+
+    const title = $('fileTitle').value.trim();
+    const file = $('fileInput').files[0];
+    if (!file) { msg('fileMsg', 'Lütfen bir dosya seçin.'); return; }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = `${user.id}/${Date.now()}_${safeName}`;
+
+    const { error: uploadError } = await db.storage.from('dosyalar').upload(filePath, file);
+    if (uploadError) { msg('fileMsg', 'Yükleme hatası: ' + uploadError.message); return; }
+
+    const { error: dbError } = await db.from('files').insert([{ title, file_path: filePath, user_id: user.id }]);
+    if (dbError) { msg('fileMsg', 'Veritabanı kayıt hatası: ' + dbError.message); return; }
+
+    msg('fileMsg', 'Dosya başarıyla yüklendi!');
+    $('fileMsg').className = 'message success';
+
+    setTimeout(() => {
+      msg('fileMsg', '');
+      $('fileMsg').className = 'message';
+    }, 3000);
+
+    $('fileForm').reset();
+    await loadFiles();
+  };
+}
+
+if ($('filesList')) {
+  $('filesList').onclick = async e => {
+    const removeBtn = e.target.closest('.remove-share');
+    if (removeBtn) {
+      e.preventDefault();
+      const shareId = removeBtn.dataset.shareId;
+      showCustomConfirm('Paylaşımı Durdur', 'Bu dosyanın diğer kullanıcıyla olan paylaşımını durdurmak istiyor musunuz?', async () => {
+        const { error } = await db.from('file_shares').delete().eq('id', shareId);
+        if (error) showCustomAlert('Hata', error.message);
+        else await loadFiles();
+      }, 'Evet, Durdur');
+      return;
+    }
+
+    const myShareRemoveBtn = e.target.closest('.remove-my-share');
+    if (myShareRemoveBtn) {
+      e.preventDefault();
+      const fileId = myShareRemoveBtn.dataset.itemId;
+      showCustomConfirm('Paylaşımı Kaldır', 'Bu ortak dosyayı listenizden kaldırmak istiyor musunuz?', async () => {
+        const { error } = await db.from('file_shares')
+          .delete()
+          .eq('file_id', fileId)
+          .eq('shared_with_user_id', user.id);
+
+        if (error) showCustomAlert('Hata', error.message);
+        else await loadFiles();
+      }, 'Evet, Kaldır');
+      return;
+    }
+
+    const shareBtn = e.target.closest('button[data-action="share-file"]');
+    if (shareBtn) {
+      openShareModal(shareBtn.dataset.id, 'file');
+      return;
+    }
+
+    const delBtn = e.target.closest('button.delete-file');
+    if (delBtn) {
+      const id = delBtn.dataset.id;
+      const f = files.find(x => x.id === id);
+      if (!f || f.user_id !== user.id) {
+        showCustomAlert('Yetkisiz İşlem', 'Bu dosyayı silme yetkiniz yok.');
+        return;
+      }
+
+      showCustomConfirm('Dosyayı Sil', 'Bu dosyayı kalıcı olarak silmek istediğinize emin misiniz?', async () => {
+        const filePath = delBtn.dataset.path;
+        if (filePath) {
+          await db.storage.from('dosyalar').remove([filePath]);
+        }
+        const { error } = await db.from('files').delete().eq('id', id);
+        if (error) showCustomAlert('Hata', error.message);
+        else await loadFiles();
+      });
+    }
+  };
+}
+
+if ($('fileSearch')) {
+  $('fileSearch').oninput = renderFiles;
+}
+
 /* ---------- PAYLAŞIM PENCERESİ ---------- */
 async function openShareModal(itemId, itemType) {
   const { data: allProfiles, error } = await db.from('profiles').select('*');
@@ -724,6 +873,7 @@ async function openShareModal(itemId, itemType) {
     let idColumn = 'publication_id';
     if (itemType === 'presentation') { tableName = 'presentation_shares'; idColumn = 'presentation_id'; }
     if (itemType === 'certificate') { tableName = 'certificate_shares'; idColumn = 'certificate_id'; }
+    if (itemType === 'file') { tableName = 'file_shares'; idColumn = 'file_id'; }
 
     const { error } = await db.from(tableName).insert([{
       [idColumn]: itemId,
@@ -737,7 +887,8 @@ async function openShareModal(itemId, itemType) {
       showCustomAlert('Başarılı', 'İçerik başarıyla paylaşıldı!');
       if (itemType === 'publication') await load();
       else if (itemType === 'presentation') await loadPresentations();
-      else await loadCertificates();
+      else if (itemType === 'certificate') await loadCertificates();
+      else if (itemType === 'file') await loadFiles();
     }
   };
 
@@ -819,7 +970,6 @@ $('printCv').onclick = () => {
     return `<section><h2>${safe(label)} (${group.length})</h2><ol>${group.map(formatPublication).join('')}</ol></section>`;
   }).join('');
 
-  // Belgeler ve Sertifikalar Bölümü
   const certSection = certRows.length ? `
     <section>
       <h2>Belgeler ve Sertifikalar (${certRows.length})</h2>
@@ -847,7 +997,9 @@ emailBtn.className = 'secondary';
 emailBtn.textContent = 'Seçilen Yayınları E-posta ile Gönder';
 emailBtn.style.marginLeft = '8px';
 
-document.querySelector('#cv .actions').appendChild(emailBtn);
+if(document.querySelector('#cv .actions')) {
+  document.querySelector('#cv .actions').appendChild(emailBtn);
+}
 
 emailBtn.onclick = () => {
   const ids = new Set([...document.querySelectorAll('.cvcheck.pubcheck:checked')].map(x => x.value));
