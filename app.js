@@ -45,9 +45,17 @@ async function start() {
 async function sessionChanged(session) {
   user = session?.user || null;
   if (!user) { hide('app'); hide('logout'); show('loginPanel'); return; }
+
+  // Sayfa açık mı kontrolü yap (Sekme değiştirdiğinizde burası true olacak)
+  const appWasVisible = !$('app').classList.contains('hidden');
+
   hide('loginPanel'); show('app'); show('logout'); 
   await load();
-  tab('publications');
+
+  // Sadece ilk giriş yapıldığında (uygulama daha önce gizliyse) Yayınlar sekmesine git
+  if (!appWasVisible) {
+    tab('publications');
+  }
 }
 
 $('loginForm').onsubmit = async e => {
